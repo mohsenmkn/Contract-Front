@@ -151,6 +151,7 @@
         <i class="pi pi-spin pi-spinner"></i>
       </template>
     </button>
+    <p class="mt-4 text-center text-sm text-slate-600">پیمانکار هستید؟ <router-link class="font-semibold text-blue-700" to="/contractor-login">ورود با کد یک‌بارمصرف</router-link></p>
   </form>
 
   <!-- ویژگی‌های سامانه -->

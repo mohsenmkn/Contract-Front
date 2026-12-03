@@ -93,7 +93,7 @@ const items = computed(() => {
   })
 
   ;(c.signatures || []).filter(s => s.signed_at).forEach(s => {
-    const signerName = s.signer?.name || 'نام امضاکننده ثبت نشده'
+    const signerName = s.signer_name || s.signer?.name || s.signer_party?.name || 'نام امضاکننده ثبت نشده'
     const signerRole = s.role_label || (s.signer_type === 'contractor' ? 'پیمانکار' : 'امضاکننده داخلی')
     list.push({
       title: `امضای ${signerRole}`,

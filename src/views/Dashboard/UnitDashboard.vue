@@ -58,7 +58,6 @@ onMounted(loadDashboard)
         <h1>داشبورد {{ dashboard.unit?.name || 'واحد شما' }}</h1>
         <p v-if="dashboard.unit?.code" class="unit-code">کد واحد: {{ dashboard.unit.code }}</p>
       </div>
-      <button class="primary-button" @click="router.push({ name: 'contracts.create' })">ثبت قرارداد جدید</button>
     </header>
 
     <div v-if="loading" class="message-card">در حال بارگذاری اطلاعات واحد…</div>

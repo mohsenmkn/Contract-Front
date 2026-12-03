@@ -2,9 +2,11 @@
 import ContractSettings from '@/views/Contract/ContractSettings.vue'
 import SignatureAssets from '@/views/Signature/SignatureAssets.vue'
 import ContractAlertSettings from '@/views/Contract/ContractAlertSettings.vue'
+import ContractorDocumentsAdmin from '@/views/Signature/ContractorDocumentsAdmin.vue'
 
 const tabs = [
   { id: 'signatures', label: 'مدیریت امضای کاربران', icon: 'pi pi-pen-to-square' },
+  { id: 'contractor-documents', label: 'مدارک پیمانکاران', icon: 'pi pi-id-card' },
   { id: 'letterhead', label: 'سربرگ چاپ قراردادها', icon: 'pi pi-image' },
   { id: 'alerts', label: 'مدیریت هشدارها', icon: 'pi pi-bell' },
 ]
@@ -32,6 +34,7 @@ const tabs = [
         </template>
 
         <SignatureAssets v-if="tab.id === 'signatures'" />
+        <ContractorDocumentsAdmin v-else-if="tab.id === 'contractor-documents'" />
         <ContractAlertSettings v-else-if="tab.id === 'alerts'" />
         <ContractSettings
             v-else

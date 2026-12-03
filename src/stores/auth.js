@@ -8,6 +8,9 @@ export const useAuthStore = defineStore('auth', {
         user: null,
         token: localStorage.getItem('token') || null,
         loaded: false,
+        contractorDocumentsComplete: null,
+        contractorDocumentsStatus: null,
+        contractorDocumentsRequest: null,
     }),
 
     getters: {
@@ -51,7 +54,7 @@ export const useAuthStore = defineStore('auth', {
         },
 
         isContractor: (state) => {
-            return state.user?.employee_type === 'contractor'
+            return state.user?.is_contractor === true || state.user?.employee_type === 'contractor'
         },
 
         isUnitRepresentative: (state) => {
@@ -63,7 +66,7 @@ export const useAuthStore = defineStore('auth', {
             const roles = state.user?.roles || []
             const roleNames = roles.map(r => typeof r === 'string' ? r : r.name)
 
-            if (roleNames.includes('contractor')) return 'contractor.portal'
+            if (roleNames.includes('contractor')) return 'contractor.contracts'
             if (roleNames.some(role => ['unit_contract_staff', 'unit_head', 'unit_manager', 'unit_deputy', 'unit_representative'].includes(role))) return 'unit.dashboard'
             if (roleNames.some(role => ['ceo', 'board_member', 'deputy_ceo'].includes(role))) return 'executive.dashboard'
             return 'Dashboard'
@@ -115,6 +118,9 @@ export const useAuthStore = defineStore('auth', {
 
         setToken(token) {
             this.token = token
+            this.contractorDocumentsComplete = null
+            this.contractorDocumentsStatus = null
+            this.contractorDocumentsRequest = null
             if (token) {
                 localStorage.setItem('token', token)
             } else {
@@ -127,10 +133,30 @@ export const useAuthStore = defineStore('auth', {
             this.loaded = true
         },
 
+        async getContractorDocumentsComplete() {
+            if (this.contractorDocumentsComplete !== null) return this.contractorDocumentsComplete
+            if (!this.contractorDocumentsRequest) {
+                this.contractorDocumentsRequest = api.get('/contractor-documents/me')
+                    .then(({ data }) => {
+                        this.contractorDocumentsStatus = data.data || {}
+                        this.contractorDocumentsComplete = Boolean(this.contractorDocumentsStatus.complete)
+                    })
+                    .catch(() => {
+                        this.contractorDocumentsStatus = { signature_certificate: false, signature_image: false, complete: false }
+                        this.contractorDocumentsComplete = false
+                    })
+            }
+            await this.contractorDocumentsRequest
+            return this.contractorDocumentsComplete
+        },
+
         clearAuth() {
             this.user = null
             this.token = null
             this.loaded = true
+            this.contractorDocumentsComplete = null
+            this.contractorDocumentsStatus = null
+            this.contractorDocumentsRequest = null
             localStorage.removeItem('token')
         },
 

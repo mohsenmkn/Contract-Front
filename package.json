@@ -11,6 +11,11 @@
   },
   "dependencies": {
     "@primevue/themes": "^4.5.4",
+    "@tiptap/extension-table": "^3.35.1",
+    "@tiptap/extension-text-align": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/vue-3": "^3.35.1",
     "axios": "^1.16.1",
     "chart.js": "^4.5.1",
     "lucide-vue-next": "^1.0.0",

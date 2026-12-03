@@ -12,11 +12,6 @@ import GroupsView from '@/views/Acl/GroupsView.vue';
 
 const unitContractRoles = ['unit_contract_staff', 'unit_head', 'unit_manager', 'unit_deputy', 'unit_representative'];
 
-const contractCreateComponent = () => {
-  const auth = useAuthStore();
-  return  import('@/components/contract/ContractRequestForm.vue');
-};
-
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior(to) {
@@ -44,6 +39,30 @@ const router = createRouter({
       meta: { requiresGuest: true }
     },
     {
+      path: '/contractor-login',
+      name: 'contractor.login',
+      component: () => import('@/views/Auth/ContractorLogin.vue'),
+      meta: { requiresGuest: true, title: 'ورود پیمانکاران' }
+    },
+    {
+      path: '/contractor/contracts',
+      name: 'contractor.contracts',
+      component: () => import('@/views/Contract/ContractorContracts.vue'),
+      meta: { requiresAuth: true, roles: ['contractor'], title: 'قراردادهای من' }
+    },
+    {
+      path: '/contractor/documents',
+      name: 'contractor.documents',
+      component: () => import('@/components/contract/ContractorDocuments.vue'),
+      meta: { requiresAuth: true, roles: ['contractor'], title: 'مدارک پیمانکار' }
+    },
+    {
+      path: '/contractor/contracts/:id',
+      name: 'contractor.contract',
+      component: () => import('@/views/Contract/ContractShow.vue'),
+      meta: { requiresAuth: true, roles: ['contractor'], title: 'جزئیات قرارداد' }
+    },
+    {
       path: '/',
       component: DashboardLayout,
       meta: { requiresAuth: true },
@@ -65,17 +84,6 @@ const router = createRouter({
         // ═══════════════════════════════════════════════
         // پورتال پیمانکار (فقط برای پیمانکاران)
         // ═══════════════════════════════════════════════
-        {
-          path: '/contractor-portal',
-          name: 'contractor.portal',
-          component: () => import('@/views/Contract/ContractorPortal.vue'),
-          meta: {
-            title: 'پورتال پیمانکار',
-            requiresAuth: true,
-            roles: ['contractor']
-          }
-        },
-
         {
           path: '/executive-dashboard',
           name: 'executive.dashboard',
@@ -202,12 +210,19 @@ const router = createRouter({
           }
         },
         {
+          path: 'contract-minutes',
+          name: 'contracts.minutes',
+          component: () => import('@/views/Contract/ContractMinutes.vue'),
+          meta: { title: 'مدیریت مینوت‌ها', requiresAuth: true, roles: ['super-admin', 'contract_manager', 'legal_expert'] }
+        },
+        {
           path: 'contracts/create',
           name: 'contracts.create',
-          component: contractCreateComponent,
+          component: () => import('@/views/Contract/ContractCreate.vue'),
           meta: {
             title: 'ایجاد قرارداد',
             permission: 'contracts.create',
+            roles: ['super-admin', 'contract_manager', 'legal_expert'],
             parent: 'contracts.index'
           }
         },
@@ -443,6 +458,16 @@ router.beforeEach(async (to) => {
     await auth.initAuth();
   }
 
+  if (auth.isContractor && !['contractor.contracts', 'contractor.contract', 'contractor.documents', 'contractor.login'].includes(to.name)) {
+    return auth.token ? { name: 'contractor.contracts' } : { name: 'contractor.login' };
+  }
+
+  if (auth.isContractor && auth.token && to.name !== 'contractor.login') {
+    const documentsComplete = await auth.getContractorDocumentsComplete()
+    if (documentsComplete && to.name === 'contractor.documents') return { name: 'contractor.contracts' }
+    if (!documentsComplete && to.name !== 'contractor.documents') return { name: 'contractor.documents' }
+  }
+
   // The root redirect can run before persisted auth finishes loading. Correct
   // its fallback destination once the user's role is known.
   if (auth.token && to.redirectedFrom?.path === '/' && to.name !== auth.defaultDashboard) {
@@ -457,7 +482,7 @@ router.beforeEach(async (to) => {
   // ✅ اگر نیاز به احراز هویت دارد و کاربر لاگین نکرده
   if (to.matched.some(record => record.meta.requiresAuth) && !auth.token) {
     return {
-      name: 'login',
+      name: to.name === 'contractor.contracts' ? 'contractor.login' : 'login',
       query: { redirect: to.fullPath }
     };
   }

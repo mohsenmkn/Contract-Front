@@ -26,6 +26,10 @@ import { showToast } from '@/plugins/toast'
 import api from '@/api/axios.js'
 import {useAuthStore} from "@/stores/auth.js";
 const authStore = useAuthStore()
+import ContractDocument from '@/components/contract/ContractDocument.vue'
+import { normalizeQuillHtml } from '@/utils/quillHtml'
+
+const printableContent = computed(() => normalizeQuillHtml(contract.value?.content))
 
 const router = useRouter()
 const route = useRoute()
@@ -135,6 +139,11 @@ const waitForPrintAssets = async () => {
 }
 
 const printContent = async () => {
+  if (!contractorCanViewDocument.value) {
+    showToast({ severity: 'warn', summary: 'چاپ قرارداد', detail: 'پس از تکمیل امضای مدیرعامل و هیئت‌مدیره، متن و چاپ قرارداد فعال می‌شود.', life: 6000 })
+    return
+  }
+
   try {
     printDocumentType.value = 'contract'
     if (letterheadLoadError.value) {
@@ -321,6 +330,10 @@ const loadLetterhead = async () => {
 const hiddenForPrint = []
 
 const enterPrintMode = () => {
+  if (isContractor.value && !contractorCanViewDocument.value && printDocumentType.value === 'contract') {
+    document.body.classList.add('contract-print-blocked')
+    return
+  }
   document.body.classList.add('contract-printing')
   Array.from(document.body.children).forEach((element) => {
     if (element.classList.contains('contract-print-root')) return
@@ -332,6 +345,7 @@ const enterPrintMode = () => {
 
 const leavePrintMode = () => {
   document.body.classList.remove('contract-printing')
+  document.body.classList.remove('contract-print-blocked')
   hiddenForPrint.splice(0).forEach((element) => element.removeAttribute('data-print-hidden'))
   printDocumentType.value = 'contract'
 }
@@ -364,7 +378,7 @@ onMounted(async () => {
     await Promise.all(relatedDataRequests)
   } catch (err) {
     showToast({ severity: 'error', summary: 'خطا', detail: err.message, life: 5000 })
-    router.push('/contracts')
+    router.push(isContractor.value ? '/contractor/contracts' : '/contracts')
   } finally {
     loading.value = false
   }
@@ -381,6 +395,9 @@ const progress = computed(() => contract.value ? getContractProgress(contract.va
 const amountChange = computed(() => contract.value ? getAmountChange(contract.value) : null)
 const statusInfo = computed(() => contract.value ? getDisplayStatus(contract.value) : null)
 const isContractor = computed(() => authStore.hasRole('contractor'))
+const contractorCanViewDocument = computed(() =>
+  !isContractor.value || contract.value?.contract_document_released === true
+)
 const contractorGuaranteeActionNeeded = computed(() =>
     isContractor.value &&
     !!contract.value?.requires_guarantee &&
@@ -403,6 +420,9 @@ const handleSignatureUpdated = async () => {
 
 // ترتیب امضاها در نوار چاپی (از راست به چپ):
 // مدیریت حقوقی و قراردادها ← معاونت (واحد/مالی) ← مدیرعامل ← (عضو هیئت‌مدیره) ← پیمانکار
+const signatureSignerName = (signature, fallback = 'امضاکننده') =>
+  signature?.signer_name || signature?.signer?.name || signature?.signer_party?.name || fallback
+
 const signaturePrintRank = (signature) => {
   const text = `${signature.role} ${signature.roleKey || ''}`.toLowerCase()
   if (signature.signerType === 'contractor' || /پیمانکار|contractor/.test(text)) return 5
@@ -424,7 +444,7 @@ const printableSignatures = computed(() => sortSignaturesForPrint([
       .filter(signature => signature.status === 'signed')
       .map(signature => ({
         id: `signature-${signature.id}`,
-        name: signature.signer?.name || 'امضاکننده',
+        name: signatureSignerName(signature),
         role: signature.role_label || signature.signer_type_label || 'امضاکننده',
         roleKey: [signature.role, signature.role_key, signature.signer_role].filter(Boolean).join(' '),
         signerType: signature.signer_type || null,
@@ -436,7 +456,7 @@ const printableSignatures = computed(() => sortSignaturesForPrint([
       .filter(signature => signature.signed_at)
       .map(signature => ({
         id: `executive-${signature.id}`,
-        name: signature.signer?.name || 'امضاکننده',
+        name: signatureSignerName(signature),
         role: signature.signer_role_label || ({ ceo: 'مدیرعامل', deputy_ceo: 'معاون مالی', board_member: 'عضو هیئت‌مدیره' }[signature.signer_role] || 'امضاکننده'),
         roleKey: signature.signer_role || '',
         signerType: null,
@@ -484,7 +504,8 @@ const pendingSignature = computed(() => {
   return contract.value.signatures.find(s =>
           s.status === 'pending' && (
               s.signer_id === authStore.user?.id ||
-              (contract.value.status === 'pending_contractor_sign' && s.group === 'contractor')
+              (isContractor.value && s.signer_type === 'contractor' && Number(s.signer_party_id) === Number(authStore.user?.party_id || authStore.user?.id)) ||
+              (isContractor.value && contract.value.status === 'pending_contractor_sign' && (s.group === 'contractor' || s.group == null))
           )
   )
 })
@@ -562,11 +583,16 @@ const signatureTone = (signature) =>
                   icon="pi pi-arrow-right"
                   severity="secondary"
                   outlined
-                  @click="router.push('/contracts')"
+                  @click="router.push(isContractor ? '/contractor/contracts' : '/contracts')"
               />
             </div>
           </div>
         </header>
+
+        <section v-if="contract?.requires_device_count_addendum" class="notice notice--warn" role="alert">
+          <span class="notice__icon"><i class="pi pi-exclamation-triangle" /></span>
+          <div><h2>WAR: تعداد دستگاه نیازمند بررسی الحاقیه است</h2><p>{{ contract.device_count_warning || 'تعداد دستگاه این قرارداد از سقف ثبت‌شده قرارداد کارفرمایی بیشتر است؛ افزایش تعداد را در الحاقیه ثبت کنید.' }}</p></div>
+        </section>
 
         <!-- اعلان ضمانت برای پیمانکار -->
         <section v-if="contractorGuaranteeActionNeeded" class="notice notice--warn" role="status">
@@ -828,7 +854,7 @@ const signatureTone = (signature) =>
           </TabPanel>
 
           <!-- متن قرارداد -->
-          <TabPanel v-if="contract?.has_content || contract?.content">
+          <TabPanel v-if="contractorCanViewDocument && (contract?.has_content || contract?.content)">
             <template #header>
               <span class="tab-head"><i class="pi pi-file-edit"></i><span>متن قرارداد</span></span>
             </template>
@@ -846,6 +872,7 @@ const signatureTone = (signature) =>
                 </div>
                 <div class="doc-toolbar__actions">
                   <Button
+                      v-if="contractorCanViewDocument"
                       label="چاپ"
                       icon="pi pi-print"
                       severity="secondary"
@@ -866,9 +893,7 @@ const signatureTone = (signature) =>
               </div>
 
               <div v-if="contract.content" class="doc-stage">
-                <article class="doc-paper contract-content" dir="rtl">
-                  <div v-html="contract.content" class="ql-editor" />
-                </article>
+                <ContractDocument :html="contract.content" />
               </div>
 
               <EmptyState
@@ -1164,6 +1189,7 @@ const signatureTone = (signature) =>
                 :signature="pendingSignature"
                 :contract-content="contract?.content || ''"
                 :contract-pages-count="contract?.pages_count || 0"
+                :contract-status="contract?.status || ''"
                 document-type="contract"
                 @signed="handleSignatureUpdated"
                 @rejected="handleSignatureUpdated"
@@ -1189,7 +1215,7 @@ const signatureTone = (signature) =>
 
                 <div class="sig-card__body">
                   <div class="sig-card__top">
-                    <strong class="sig-card__name">{{ sig.signer?.name || 'نام امضاکننده ثبت نشده' }}</strong>
+                    <strong class="sig-card__name">{{ signatureSignerName(sig, 'نام امضاکننده ثبت نشده') }}</strong>
                     <Tag
                         :value="sig.role_label || (sig.signer_type === 'contractor' ? 'پیمانکار' : 'امضاکننده داخلی')"
                         :severity="sig.signer_type === 'contractor' ? 'info' : 'success'"
@@ -1219,7 +1245,7 @@ const signatureTone = (signature) =>
                 </div>
 
                 <div v-if="sig.status === 'signed' && sig.signature_image" class="sig-card__image">
-                  <img :src="sig.signature_image" :alt="`امضای ${sig.signer?.name || ''}`" />
+                  <img :src="sig.signature_image" :alt="`امضای ${signatureSignerName(sig, '')}`" />
                 </div>
               </article>
             </div>
@@ -1281,7 +1307,7 @@ const signatureTone = (signature) =>
                     </div>
                   </div>
 
-                  <section class="cp-content" v-html="contract.content || 'متن قرارداد ثبت نشده است.'" />
+                  <section class="cp-content" v-html="printableContent || 'متن قرارداد ثبت نشده است.'" />
                 </td>
               </tr>
               </tbody>
@@ -1521,7 +1547,10 @@ const signatureTone = (signature) =>
   background: #fff; color: var(--accent); box-shadow: 0 3px 10px oklch(45% .15 250 / .14);
 }
 .contract-show-page :deep(.p-tabview-ink-bar) { display: none; }
-.contract-show-page :deep(.p-tabview-panels) { padding: 0; background: transparent; }
+.contract-show-page :deep(.p-tabview-panels) {
+  padding: 22px; border: 1px solid var(--border-soft); border-radius: 18px;
+  background: #fff; box-shadow: var(--shadow-sm);
+}
 
 .tab-head { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .tab-head .pi { font-size: 13px; }
@@ -1575,9 +1604,8 @@ const signatureTone = (signature) =>
 .doc-toolbar__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .doc-stage {
-  display: flex; justify-content: center; padding: 30px 20px;
-  border: 1px solid var(--border-soft); border-radius: 18px;
-  background: linear-gradient(180deg, oklch(94.5% .01 250), oklch(96% .008 250));
+  display: flex; justify-content: center; padding: 24px 16px;
+  border: 1px solid var(--border-soft); border-radius: 16px; background: #fff;
 }
 .doc-paper {
   width: min(840px, 100%); min-height: 520px; padding: 52px 60px; border-radius: 6px; background: #fff;
@@ -1646,6 +1674,7 @@ const signatureTone = (signature) =>
   .doc-paper { padding: 26px 18px; font-size: 14px; }
   .sig-card { flex-wrap: wrap; }
   .sig-card__image { width: 100%; flex-basis: 100%; }
+  .contract-show-page :deep(.p-tabview-panels) { padding: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }
@@ -1658,6 +1687,8 @@ const signatureTone = (signature) =>
 .contract-print-root { display: none; }
 
 @media print {
+  body.contract-print-blocked,
+  body.contract-print-blocked * { display: none !important; }
   @page { size: A4 portrait; margin: 0; } /* حاشیه صفر = سربرگ تمام‌صفحه + حذف تاریخ/آدرس پیش‌فرض مرورگر */
 
   html,

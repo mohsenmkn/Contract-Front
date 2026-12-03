@@ -14,6 +14,9 @@ const props = defineProps({
   readonly: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   title: { type: String, default: 'فهرست بها / آیتم‌های قرارداد' },
+  employerItems: { type: Array, default: () => [] },
+  requireDeviceCount: { type: Boolean, default: false },
+  amountMultiplier: { type: Number, default: 1 },
 })
 
 const emit = defineEmits(['update:modelValue', 'change'])
@@ -28,16 +31,18 @@ const rows = computed(() => props.modelValue || [])
 
 const total = computed(() =>
     rows.value.reduce((sum, row) => {
+      const explicit = Number(row.total_price)
+      if (row.total_price !== null && row.total_price !== undefined && row.total_price !== '' && Number.isFinite(explicit)) return sum + explicit
       const q = parseFloat(row.quantity) || 0
       const p = parseFloat(row.unit_price) || 0
-      return sum + q * p
+      return sum + q * p * props.amountMultiplier
     }, 0)
 )
 
 const emitRows = (next) => {
   const normalized = next.map(row => ({
     ...row,
-    total_price: (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0),
+    total_price: row.total_price ?? ((parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0) * props.amountMultiplier),
   }))
   emit('update:modelValue', normalized)
   emit('change', normalized)
@@ -53,12 +58,17 @@ const addRow = () => {
       quantity: 1,
       unit_price: 0,
       total_price: 0,
+      device_count: 1,
     },
   ])
 }
 
 const updateRow = (index, field, value) => {
-  const next = rows.value.map((row, i) => i === index ? { ...row, [field]: value } : row)
+  const next = rows.value.map((row, i) => i === index ? {
+    ...row,
+    [field]: value,
+    ...(field === 'quantity' || field === 'unit_price' ? { total_price: null } : {}),
+  } : row)
   emitRows(next)
 }
 
@@ -66,8 +76,9 @@ const removeRow = (index) => {
   emitRows(rows.value.filter((_, i) => i !== index))
 }
 
-const rowTotal = (row) =>
-    (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0)
+const rowTotal = (row) => row.total_price !== null && row.total_price !== undefined && row.total_price !== ''
+    ? Number(row.total_price) || 0
+    : (parseFloat(row.quantity) || 0) * (parseFloat(row.unit_price) || 0) * props.amountMultiplier
 </script>
 
 <template>
@@ -108,6 +119,8 @@ const rowTotal = (row) =>
           <th class="p-3 text-right font-medium w-28">مقدار</th>
           <th class="p-3 text-right font-medium w-44">بهای واحد (ریال)</th>
           <th class="p-3 text-right font-medium w-44">مبلغ کل</th>
+          <th class="p-3 text-right font-medium w-28">تعداد دستگاه{{ requireDeviceCount ? ' *' : '' }}</th>
+          <th v-if="employerItems.length" class="p-3 text-right font-medium min-w-56">ردیف قرارداد کارفرمایی</th>
           <th v-if="!readonly" class="p-3 text-center w-16">حذف</th>
         </tr>
         </thead>
@@ -188,6 +201,26 @@ const rowTotal = (row) =>
             <AmountDisplay :amount="rowTotal(row)" :show-unit="false" size="sm" />
           </td>
 
+          <td class="p-2">
+            <InputText v-if="!readonly" :model-value="row.device_count ?? 0" type="number" min="0" step="1" :disabled="disabled" class="!text-xs w-full" @update:model-value="updateRow(index, 'device_count', Number($event))" />
+            <span v-else class="tabular-nums">{{ row.device_count == null ? '—' : formatNumber(row.device_count, 0) }}</span>
+          </td>
+
+          <td v-if="employerItems.length" class="p-2">
+            <Select
+                v-if="!readonly"
+                :model-value="row.employer_contract_item_id"
+                :options="employerItems"
+                option-label="label"
+                option-value="id"
+                :disabled="disabled"
+                class="!text-xs w-full"
+                placeholder="ردیف متناظر را انتخاب کنید"
+                @update:model-value="updateRow(index, 'employer_contract_item_id', $event)"
+            />
+            <span v-else>{{ employerItems.find(item => item.id === row.employer_contract_item_id)?.label || '—' }}</span>
+          </td>
+
           <td v-if="!readonly" class="p-2 text-center">
             <Button
                 icon="pi pi-trash"
@@ -203,7 +236,7 @@ const rowTotal = (row) =>
         </tr>
 
         <tr v-if="!rows.length && !readonly">
-          <td :colspan="readonly ? 6 : 7" class="p-8 text-center text-surface-500">
+          <td :colspan="(readonly ? 7 : 8) + (employerItems.length ? 1 : 0)" class="p-8 text-center text-surface-500">
             <i class="pi pi-plus-circle text-2xl mb-2 block" />
             برای شروع، روی «افزودن آیتم» کلیک کنید.
           </td>
@@ -216,6 +249,8 @@ const rowTotal = (row) =>
           <td class="p-4">
             <AmountDisplay :amount="total" size="lg" />
           </td>
+          <td />
+          <td v-if="employerItems.length" />
           <td v-if="!readonly" />
         </tr>
         </tfoot>

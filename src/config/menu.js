@@ -66,6 +66,13 @@ export const menuItems = [
                 icon: FileText,
             },
             {
+                key: 'contract-minutes',
+                label: 'مدیریت مینوت‌ها',
+                to: '/contract-minutes',
+                roles: ['super-admin', 'contract_manager', 'legal_expert'],
+                icon: FileText,
+            },
+            {
                 key: 'amendments',
                 label: 'الحاقیه‌ها',
                 to: '/amendments',

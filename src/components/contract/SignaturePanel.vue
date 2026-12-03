@@ -17,6 +17,7 @@ const props = defineProps({
   contractContent: { type: String, default: '' },
   contractPagesCount: { type: Number, default: 0 },
   documentType: { type: String, default: 'contract' }, // contract | amendment
+  contractStatus: { type: String, default: '' },
 })
 
 const emit = defineEmits(['signed', 'rejected'])
@@ -51,17 +52,23 @@ let otpTimer = null
 const isPending = computed(() => props.signature?.status === 'pending')
 const isSigned = computed(() => props.signature?.status === 'signed')
 const isRejected = computed(() => props.signature?.status === 'rejected')
+const isContractorSigner = computed(() => authStore.isContractor && (
+    (props.signature?.signer_type === 'contractor' && Number(props.signature?.signer_party_id) === Number(authStore.user?.party_id || authStore.user?.id)) ||
+    props.signature?.group === 'contractor' ||
+    (props.contractStatus === 'pending_contractor_sign' && props.signature?.group == null)
+))
 
 const isMine = computed(() =>
-    props.signature?.signer_id === authStore.user?.id || Boolean(props.signature?.group)
+    props.signature?.signer_id === authStore.user?.id || isContractorSigner.value || Boolean(props.signature?.group)
 )
 
 const canSign = computed(() =>
-    can('signatures.sign') && isPending.value && isMine.value && hasSignatureAsset.value !== false
+    (can('signatures.sign') || isContractorSigner.value) && isPending.value && isMine.value && (isContractorSigner.value || hasSignatureAsset.value !== false)
 )
+const canReject = computed(() => canSign.value && !isContractorSigner.value)
 
 onMounted(async () => {
-  if (!props.signature?.group || props.signature.status !== 'pending') return
+  if (authStore.isContractor || !props.signature?.group || props.signature.status !== 'pending') return
   try {
     const { data } = await api.get('/signature-assets/me')
     hasSignatureAsset.value = Boolean(data.data?.has_signature_image)
@@ -397,6 +404,7 @@ onUnmounted(() => {
                   @click="handleRequestOtp"
               />
               <Button
+                  v-if="canReject"
                   label="رد سند"
                   icon="pi pi-times-circle"
                   severity="danger"
@@ -413,7 +421,7 @@ onUnmounted(() => {
           <Message v-else-if="isPending && hasSignatureAsset === false && isMine" severity="warn" :closable="false">
             برای تعریف امضای الکترونیکی به واحد حقوقی و قراردادها مراجعه نمایید.
           </Message>
-          <Message v-else-if="isPending" severity="warn" :closable="false">
+          <Message v-else-if="isPending && !authStore.isContractor" severity="warn" :closable="false">
             منتظر امضای کاربر تعیین‌شده برای این سند هستید.
           </Message>
         </template>

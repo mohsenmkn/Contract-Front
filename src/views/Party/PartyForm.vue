@@ -18,7 +18,7 @@ const errors = ref({})
 
 const FIELDS = [
   'name', 'type', 'role', 'national_id', 'registration_number', 'economic_code',
-  'phone', 'email', 'website', 'address', 'bank_name', 'bank_account', 'iban', 'is_active'
+  'phone', 'email', 'website', 'address', 'bank_name', 'bank_account', 'bank_account_holder', 'iban', 'is_active'
 ]
 
 const emptyForm = () => ({
@@ -34,6 +34,7 @@ const emptyForm = () => ({
   website: '',
   bank_name: '',
   bank_account: '',
+  bank_account_holder: '',
   iban: '',
   is_active: true
 })
@@ -124,6 +125,7 @@ const buildPayload = () => {
     website: website && !/^https?:\/\//i.test(website) ? `https://${website}` : website,
     bank_name: text(f.bank_name),
     bank_account: toLatinDigits(text(f.bank_account)),
+    bank_account_holder: text(f.bank_account_holder),
     iban: toLatinDigits(text(f.iban)).replace(/\s+/g, '').toUpperCase(),
     is_active: !!f.is_active
   }
@@ -462,6 +464,11 @@ const handleSubmit = async () => {
                   inputmode="numeric"
               />
               <FieldError id="err-account" :message="errText('bank_account')" />
+            </div>
+
+            <div>
+              <label for="party-account-holder" class="field-label">نام صاحب حساب</label>
+              <InputText id="party-account-holder" v-model="form.bank_account_holder" class="w-full" />
             </div>
 
             <div class="md:col-span-2">

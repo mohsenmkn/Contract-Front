@@ -69,13 +69,9 @@
               <Select v-model="form.type" :options="typeOptions" option-label="label" option-value="value" :invalid="!!errors.type" placeholder="نوع قرارداد را انتخاب کنید" class="w-full" />
               <small v-if="errors.type" class="error-text">{{ errors.type }}</small>
             </div>
-            <div class="field full-span framework-toggle">
-              <label>آیا این قرارداد پیمانکاری باید در چهارچوب یک قرارداد کارفرمایی باشد؟</label>
-              <div class="guarantee-control">
-                <ToggleSwitch v-model="withinEmployerFramework" @update:model-value="handleFrameworkToggle" />
-                <span>{{ withinEmployerFramework ? 'بله، ردیف‌ها و مبالغ به قرارداد کارفرمایی متصل می‌شوند' : 'خیر، قرارداد مستقل است' }}</span>
-              </div>
-              <div v-if="withinEmployerFramework" class="framework-parent-picker">
+            <div v-if="form.type === 'downstream'" class="field full-span framework-toggle">
+              <label>اتصال قرارداد پیمانکاری به قرارداد کارفرمایی الزامی است</label>
+              <div class="framework-parent-picker">
                 <label>قرارداد کارفرمایی مبنا <b>*</b></label>
                 <Select
                   v-model="form.parent_contract_id"
@@ -89,7 +85,7 @@
                   @change="loadEmployerContractItems(form.parent_contract_id)"
                 />
                 <small v-if="errors.parent_contract_id" class="error-text">{{ errors.parent_contract_id }}</small>
-                <small v-else class="muted-note">برای هر ردیف، ردیف متناظر را انتخاب کنید؛ مقدار و بهای واحد از سقف باقیمانده قرارداد کارفرمایی کنترل می‌شود.</small>
+                <small v-else class="muted-note">برای هر آیتم، ردیف متناظر را انتخاب کنید. ملاک تخصیص و مانده فقط تعداد دستگاه است.</small>
               </div>
             </div>
             <div class="field">
@@ -137,7 +133,7 @@
           </div>
         </div>
 
-        <div v-else-if="currentStep === 1" class="step-content">
+        <div v-else-if="currentStep === 2" class="step-content">
           <div class="content-heading">
             <div class="heading-icon green"><i class="pi pi-file-edit"></i></div>
             <div><h2>متن پیش‌نویس قرارداد</h2><p>متن را با قالب‌بندی فارسی و راست‌چین وارد یا ویرایش کنید.</p></div>
@@ -209,12 +205,15 @@
           <div class="editor-footer"><span>{{ stripHtml(form.content).length.toLocaleString('fa-IR') }} نویسه</span><span v-if="!form.content" class="muted-note">متن قرارداد اختیاری است؛ با این حال ثبت آن به بررسی سریع‌تر کمک می‌کند.</span><span v-else class="success-note"><i class="pi pi-check-circle"></i> متن پیش‌نویس وارد شده است</span></div>
         </div>
 
-        <div v-else-if="currentStep === 2" class="step-content">
+        <div v-else-if="currentStep === 1" class="step-content">
           <div class="content-heading">
             <div class="heading-icon"><i class="pi pi-list-check"></i></div>
-            <div><h2>آیتم‌ها و مبالغ قرارداد</h2><p>اقلام، خدمات یا فعالیت‌های مشمول قرارداد را ثبت کنید.</p></div>
+            <div><h2>آیتم‌ها و تعداد دستگاه</h2><p>تعداد دستگاه هر آیتم را وارد کنید؛ فقط این تعداد از سقف قرارداد کارفرمایی کم می‌شود.</p></div>
             <Button label="افزودن آیتم" icon="pi pi-plus" @click="addItem" />
           </div>
+          <Message v-if="form.type === 'upstream'" severity="info" :closable="false" class="mx-6 mb-4">
+            در قرارداد کارفرمایی، تعداد دستگاه ملاک سقف است و مبلغ آیتم‌ها در تخصیص قرارداد پیمانکاری اثری ندارد.
+          </Message>
           <div v-if="!form.items.length" class="empty-state"><span><i class="pi pi-inbox"></i></span><h3>هنوز آیتمی ثبت نشده است</h3><p>اگر قرارداد شامل اقلام یا ردیف‌های مالی است، از دکمه «افزودن آیتم» استفاده کنید.</p><Button label="افزودن اولین آیتم" icon="pi pi-plus" outlined @click="addItem" /></div>
           <DataTable v-else :value="form.items" class="items-table" responsive-layout="scroll" striped-rows>
             <Column header="ردیف" style="width: 65px"><template #body="{ index }"><span class="row-number">{{ (index + 1).toLocaleString('fa-IR') }}</span></template></Column>
@@ -222,13 +221,14 @@
             <Column header="شرح فعالیت" style="min-width: 210px"><template #body="{ data }"><InputText v-model="data.description" class="table-control" placeholder="شرح آیتم" /></template></Column>
             <Column header="کد آیتم" style="min-width: 120px"><template #body="{ data }"><InputText v-model="data.item_code" class="table-control" placeholder="کد" dir="ltr" /></template></Column>
             <Column header="واحد" style="min-width: 100px"><template #body="{ data }"><InputText v-model="data.unit" class="table-control" placeholder="واحد" /></template></Column>
-            <Column header="مقدار" style="min-width: 120px"><template #body="{ data }"><InputNumber v-model="data.quantity" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="2" placeholder="۰" /></template></Column>
-            <Column header="بهای واحد (ریال)" style="min-width: 150px"><template #body="{ data }"><InputNumber v-model="data.unit_price" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="0" placeholder="۰" /></template></Column>
+            <Column header="مقدار" style="min-width: 120px"><template #body="{ data }"><InputNumber v-model="data.quantity" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="2" placeholder="۰" @update:model-value="data.total_price = null" /></template></Column>
+            <Column header="بهای واحد (ریال)" style="min-width: 150px"><template #body="{ data }"><InputNumber v-model="data.unit_price" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="0" placeholder="۰" @update:model-value="data.total_price = null" /></template></Column>
             <Column header="مبلغ کل (ریال)" style="min-width: 140px"><template #body="{ data }"><strong class="item-total">{{ formatNumber(calculateItemTotal(data)) }}</strong></template></Column>
+            <Column header="تعداد دستگاه *" style="min-width: 120px"><template #body="{ data, index }"><InputNumber v-model="data.device_count" class="table-control" :min="1" :max-fraction-digits="0" placeholder="۰" /><small v-if="errors[`items.${index}.device_count`]" class="error-text">{{ errors[`items.${index}.device_count`] }}</small></template></Column>
             <Column header="" style="width: 65px"><template #body="{ index }"><Button icon="pi pi-trash" severity="danger" text rounded aria-label="حذف آیتم" @click="removeItem(index)" /></template></Column>
           </DataTable>
           <div v-if="form.items.length" class="total-panel"><div><span class="total-icon"><i class="pi pi-calculator"></i></span><div><small>مبلغ کل برآوردی</small><strong>{{ formatNumber(totalAmount) }} <small>ریال</small></strong></div></div><span>{{ form.items.length.toLocaleString('fa-IR') }} ردیف</span></div>
-          <p v-if="withinEmployerFramework && errors.items" class="error-text mt-3">{{ errorText(errors.items) }}</p>
+          <p v-if="errors.items" class="error-text mt-3">{{ errorText(errors.items) }}</p>
         </div>
 
         <div v-else class="step-content">
@@ -291,7 +291,6 @@ const submitting = ref(false)
 const isEdit = ref(false)
 const loadingContract = ref(false)
 const myUnit = ref(null)
-const withinEmployerFramework = ref(false)
 const employerContracts = ref([])
 const employerContractItems = ref([])
 const loadingEmployerContracts = ref(false)
@@ -300,8 +299,8 @@ const selectedEmployerContract = ref(null)
 
 const steps = [
   { title: 'اطلاعات پایه', icon: 'pi pi-info-circle' },
-  { title: 'متن قرارداد', icon: 'pi pi-file-edit' },
   { title: 'آیتم‌ها', icon: 'pi pi-list' },
+  { title: 'متن قرارداد', icon: 'pi pi-file-edit' },
   { title: 'تایید و ارسال', icon: 'pi pi-check-circle' },
 ]
 
@@ -323,6 +322,7 @@ const form = ref({
   content: '',
   items: [],
 })
+const withinEmployerFramework = computed(() => form.value.type === 'downstream')
 
 const submitButtonLabel = computed(() => isEdit.value ? 'ذخیره تغییرات' : (form.value.type === 'upstream' ? 'ثبت قرارداد کارفرمایی' : 'ارسال به واحد حقوقی'))
 
@@ -350,9 +350,7 @@ const pagesCount = computed(() => {
 
 const totalAmount = computed(() => {
   return form.value.items.reduce((sum, item) => {
-    const qty = parseFloat(item.quantity) || 0
-    const price = parseFloat(item.unit_price) || 0
-    return sum + qty * price
+    return sum + calculateItemTotal(item)
   }, 0)
 })
 
@@ -387,6 +385,7 @@ const normalizeDateForPicker = (value) => {
 }
 
 const calculateItemTotal = (item) => {
+  if (item.total_price !== null && item.total_price !== undefined && item.total_price !== '') return Number(item.total_price) || 0
   const qty = parseFloat(item.quantity) || 0
   const price = parseFloat(item.unit_price) || 0
   return qty * price
@@ -440,7 +439,7 @@ const loadEmployerContractItems = async (contractId) => {
     }
     employerContractItems.value = (employer.items || []).filter(item => item.is_active !== false).map(item => ({
       ...item,
-      label: `${item.item_code || '—'} · ${item.description} (${formatNumber(item.remaining_framework_quantity ?? item.quantity)} ${item.unit}، نرخ ${formatNumber(item.unit_price)} ریال)`,
+      label: `${item.item_code || '—'} · ${item.description} (مانده ${item.remaining_framework_quantity == null && item.device_count == null ? 'نامشخص' : formatNumber(item.remaining_framework_quantity ?? item.device_count)} دستگاه)`,
     }))
   } catch (error) {
     handleApiError(error)
@@ -448,17 +447,6 @@ const loadEmployerContractItems = async (contractId) => {
   } finally {
     loadingEmployerItems.value = false
   }
-}
-
-const handleFrameworkToggle = (enabled) => {
-  if (!enabled) {
-    form.value.parent_contract_id = null
-    selectedEmployerContract.value = null
-    employerContractItems.value = []
-    form.value.items.forEach(item => { item.employer_contract_item_id = null })
-    return
-  }
-  if (!employerContracts.value.length) loadEmployerContracts()
 }
 
 const applyEmployerItem = (item) => {
@@ -507,12 +495,13 @@ const loadContractForEdit = async () => {
         unit: item.unit || '',
         quantity: Number(item.quantity) || 0,
         unit_price: Number(item.unit_price) || 0,
+        total_price: item.total_price == null ? null : Number(item.total_price),
+        device_count: item.device_count == null ? 0 : Number(item.device_count),
         employer_contract_item_id: item.employer_contract_item_id || null,
       })),
     }
     selectedParty.value = contract.party || null
     partySearch.value = ''
-    withinEmployerFramework.value = Boolean(form.value.parent_contract_id)
     if (withinEmployerFramework.value) {
       const employer = contract.parent_contract
       if (employer) {
@@ -520,7 +509,7 @@ const loadContractForEdit = async () => {
         employerContracts.value = [selectedEmployerContract.value]
         employerContractItems.value = (employer.items || []).map(item => ({
           ...item,
-          label: `${item.item_code || '—'} · ${item.description} (${formatNumber(item.remaining_framework_quantity ?? item.quantity)} ${item.unit}، نرخ ${formatNumber(item.unit_price)} ریال)`,
+          label: `${item.item_code || '—'} · ${item.description} (مانده ${item.remaining_framework_quantity == null && item.device_count == null ? 'نامشخص' : formatNumber(item.remaining_framework_quantity ?? item.device_count)} دستگاه)`,
         }))
       } else {
         await loadEmployerContracts()
@@ -567,6 +556,8 @@ const addItem = () => {
     unit: '',
     quantity: 0,
     unit_price: 0,
+    total_price: null,
+    device_count: 1,
     employer_contract_item_id: null,
   })
 }
@@ -610,13 +601,17 @@ const validateStep = (step) => {
     }
   }
 
-  if (step === 2 && withinEmployerFramework.value) {
+  if (step === 1) {
     if (!form.value.items.length) {
-      errors.value.items = 'برای قرارداد در چهارچوب، دست‌کم یک ردیف ثبت کنید.'
+      errors.value.items = 'حداقل یک آیتم همراه با تعداد دستگاه ثبت کنید.'
       isValid = false
     }
     form.value.items.forEach((item, index) => {
-      if (!item.employer_contract_item_id) {
+      if (!Number.isInteger(Number(item.device_count)) || Number(item.device_count) < 1) {
+        errors.value[`items.${index}.device_count`] = 'تعداد دستگاه باید عدد صحیح و حداقل ۱ باشد.'
+        isValid = false
+      }
+      if (form.value.type === 'downstream' && !item.employer_contract_item_id) {
         errors.value[`items.${index}.employer_contract_item_id`] = 'ردیف متناظر قرارداد کارفرمایی را انتخاب کنید.'
         isValid = false
       }
@@ -635,6 +630,10 @@ const nextStep = () => {
 const submitToLegal = async () => {
   if (!validateStep(0)) {
     currentStep.value = 0
+    return
+  }
+  if (!validateStep(1)) {
+    currentStep.value = 1
     return
   }
   submitting.value = true
