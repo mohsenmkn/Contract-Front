@@ -213,8 +213,17 @@ onMounted(load)
             <code dir="ltr">{{contract_number}}</code> شماره قرارداد،
             <code dir="ltr">{{subject}}</code> موضوع،
             <code dir="ltr">{{duration_months}}</code> مدت به ماه،
-            <code dir="ltr">{{contract_type}}</code> نوع قرارداد.
+            <code dir="ltr">{{contract_type}}</code> نوع قرارداد،
+            <code dir="ltr">{{national_id}}</code> شماره ملی،
+            <code dir="ltr">{{address}}</code> آدرس،
+            <code dir="ltr">{{phone}}</code> تلفن،
+            <code dir="ltr">{{device_count}}</code> جمع تعداد دستگاه‌ها،
+            <code dir="ltr">{{work_hours}}</code> جمع ساعت کار روزانه همه دستگاه‌ها،
+            <code dir="ltr">{{monthly_hours}}</code> جمع ساعت کار ماهانه،
+            <code dir="ltr">{{employer_contract_number}}</code> شماره قرارداد کارفرمایی و <code dir="ltr">{{contract_total_amount}}</code> جمع مبلغ کل.
             شکل فارسی مانند <code dir="ltr">{{نام_پیمانکار}}</code> نیز پشتیبانی می‌شود.
+            برای جدول دستگاه‌ها، در یک ردیف از جدول مینوت، ابتدای ردیف <code dir="ltr">{{#devices}}</code> و انتهای آن <code dir="ltr">{{/devices}}</code> بگذارید؛ همان ردیف برای هر دستگاه تکرار می‌شود.
+            متغیرهای ردیف: <code dir="ltr">{{row_number}}</code> ردیف، <code dir="ltr">{{device_type}}</code> نوع دستگاه، <code dir="ltr">{{operation_type}}</code> نوع عملیات، <code dir="ltr">{{shift_hours}}</code> کارکرد روزانه، <code dir="ltr">{{monthly_hours}}</code> کارکرد ماهانه، <code dir="ltr">{{hourly_rate}}</code> مبلغ هر ساعت، <code dir="ltr">{{monthly_amount}}</code> مبلغ ماهانه و <code dir="ltr">{{total_amount}}</code> مبلغ کل قرارداد.
           </div>
           <small v-if="contentInvalid" class="text-red-600">متن مینوت را وارد کنید.</small>
         </div>

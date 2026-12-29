@@ -552,6 +552,21 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
 
 const minuteVariables = computed(() => {
   const partyName = selectedParty.value?.name || automationRecord.value?.contractor?.name || ''
+  const contractor = automationRecord.value?.contractor || selectedParty.value || {}
+  const monthlyHours = (automationRecord.value?.items || []).reduce((total, item) =>
+    total + (Number(item.quantity) || 0) * (Number(item.device_count) || 0), 0
+  ) || Number(automationRecord.value?.monthly_hours) || 0
+  const dailyWorkHours = (automationRecord.value?.items || []).reduce((total, item) =>
+    total + (Number(item.daily_hours) || 0) * (Number(item.device_count) || 0), 0
+  )
+  const deviceCount = Number(automationRecord.value?.number_of_devices)
+    || (automationRecord.value?.items || []).reduce((total, item) => total + (Number(item.device_count) || 0), 0)
+  const employerContract = employerContracts.value.find(contract => String(contract.id) === String(form.value.parent_contract_id))
+  const employerContractNumber = employerContract?.contract_number || automationRecord.value?.parent_contract?.contract_number || ''
+  const contractTotalAmount = (automationRecord.value?.items || []).reduce((total, item) => {
+    const monthly = (Number(item.daily_hours) || 0) * (Number(item.device_count) || 0) * 30 * (Number(item.unit_price) || 0)
+    return total + monthly * (Number(automationRecord.value?.period_months) || 1)
+  }, 0)
   const values = {
     contractor_name: partyName,
     party_name: partyName,
@@ -561,6 +576,14 @@ const minuteVariables = computed(() => {
     subject: form.value.subject || '',
     duration_months: automationRecord.value?.period_months || '',
     contract_type: categoryOptions.find(option => option.value === form.value.contract_category)?.label || '',
+    national_id: contractor.national_id || '',
+    address: contractor.address || '',
+    phone: contractor.phone || '',
+    device_count: deviceCount || '',
+    work_hours: dailyWorkHours || '',
+    monthly_hours: monthlyHours || '',
+    employer_contract_number: employerContractNumber,
+    contract_total_amount: contractTotalAmount || '',
   }
   return {
     ...values,
@@ -572,13 +595,62 @@ const minuteVariables = computed(() => {
     'موضوع_قرارداد': values.subject,
     'مدت_قرارداد': values.duration_months,
     'نوع_قرارداد': values.contract_type,
+    'شماره_ملی': values.national_id,
+    'آدرس': values.address,
+    'تلفن': values.phone,
+    'تعداد_دستگاه': values.device_count,
+    'ساعت_کار': values.work_hours,
+    'ساعت_در_ماه': values.monthly_hours,
+    'شماره_قرارداد_کارفرمایی': values.employer_contract_number,
+    'جمع_کل_قرارداد': values.contract_total_amount,
   }
 })
 
-const renderMinuteTemplate = (content) => String(content || '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (token, key) => {
-  const value = minuteVariables.value[key.trim()]
-  return value === undefined || value === '' ? token : escapeHtml(value)
+const replaceMinuteVariables = (content, variables) => String(content || '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (token, key) => {
+  const value = variables[key.trim()]
+  return value === undefined ? token : escapeHtml(value)
 })
+
+const renderMinuteTemplate = (content) => {
+  const doc = new DOMParser().parseFromString(String(content || ''), 'text/html')
+  const deviceItems = (automationRecord.value?.items || []).filter(item => (Number(item.device_count) || 0) > 0)
+  doc.querySelectorAll('tr').forEach(row => {
+    const rowHtml = row.outerHTML
+    if (!rowHtml.includes('{{#devices}}') || !rowHtml.includes('{{/devices}}')) return
+
+    const expandedRows = deviceItems.map((item, index) => {
+      const count = Number(item.device_count) || 1
+      const dailyHours = (Number(item.daily_hours) || 0) * count
+      const monthlyHours = dailyHours * 30
+      const hourlyRate = Number(item.unit_price) || 0
+      const monthlyAmount = monthlyHours * hourlyRate
+      const variables = {
+        row_number: index + 1,
+        device_type: item.description || '',
+        operation_type: item.operation_type || '',
+        daily_hours: dailyHours,
+        shift_hours: dailyHours,
+        monthly_hours: monthlyHours,
+        hourly_rate: hourlyRate,
+        monthly_amount: monthlyAmount,
+        total_amount: monthlyAmount * (Number(automationRecord.value?.period_months) || 1),
+        'ردیف': index + 1,
+        'نوع_دستگاه': item.description || '',
+        'نوع_عملیات': item.operation_type || '',
+        'کارکرد_شیفت': dailyHours,
+        'کارکرد_روزانه': dailyHours,
+        'کارکرد_ماهانه': monthlyHours,
+        'مبلغ_هر_ساعت': hourlyRate,
+        'مبلغ_ماهانه': monthlyAmount,
+        'مبلغ_کل': monthlyAmount * (Number(automationRecord.value?.period_months) || 1),
+      }
+      return replaceMinuteVariables(rowHtml, variables)
+        .replace('{{#devices}}', '').replace('{{/devices}}', '')
+    })
+    row.outerHTML = expandedRows.join('')
+  })
+  return replaceMinuteVariables(doc.body.innerHTML, minuteVariables.value)
+}
 
 const insertMinute = () => {
   const minute = minutes.value.find(item => String(item.id) === String(selectedMinuteId.value))
