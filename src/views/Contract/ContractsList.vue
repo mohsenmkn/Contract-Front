@@ -221,7 +221,7 @@
                 />
 
                 <Button
-                    v-if="(can('contracts.update') && ['draft', 'rejected_by_legal'].includes(data.status)) || (can('contracts.update') && can('contracts.review') && data.status === 'pending_contract_review') || (can('contracts.draft') && ['pending_legal_review', 'legal_draft'].includes(data.status))"
+                    v-if="(data.type === 'upstream' && can('contracts.employer.manage')) || (can('contracts.update') && ['draft', 'rejected_by_legal'].includes(data.status)) || (can('contracts.update') && can('contracts.review') && data.status === 'pending_contract_review') || (can('contracts.draft') && ['pending_legal_review', 'legal_draft'].includes(data.status))"
                     icon="pi pi-pencil"
                     severity="warn"
                     text
@@ -289,7 +289,7 @@
                     @click="handleSendToContractor(data)"
                 />
                 <Button
-                    v-if="can('contracts.delete') && data.status === 'draft'"
+                    v-if="(data.type === 'upstream' && can('contracts.employer.manage')) || (can('contracts.delete') && data.status === 'draft')"
                     icon="pi pi-trash"
                     severity="danger"
                     text

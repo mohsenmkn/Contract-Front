@@ -4,7 +4,7 @@ import {
     LayoutDashboard, Users, ShieldCheck, Wallet, FileText, SquareStack,
     FolderTree, Building2, Settings, UsersRound, Network,
     FileSignature, Handshake, Receipt, Shield, PenTool, BarChart3,
-    FilePlus2, CreditCard, Briefcase, UserCheck,
+    FilePlus2, CreditCard, Briefcase, UserCheck, History,
 } from 'lucide-vue-next'
 
 export const menuItems = [
@@ -64,6 +64,14 @@ export const menuItems = [
                 to: '/contracts',
                 access: 'contracts.read',
                 icon: FileText,
+            },
+            {
+                key: 'contract-audit-logs',
+                label: 'گزارش تغییرات قراردادها',
+                to: '/contract-audit-logs',
+                access: 'contracts.audit.read',
+                roles: ['super-admin'],
+                icon: History,
             },
             {
                 key: 'contract-minutes',

@@ -16,7 +16,21 @@ export const contractService = {
 
     // ایجاد قرارداد جدید
     create: (data) => {
-        return api.post('/contracts', data)
+        let payload = data
+        if (data?.contract_file) {
+            payload = new FormData()
+            Object.entries(data).forEach(([key, value]) => {
+                if (key === 'items' && Array.isArray(value)) {
+                    value.forEach((item, index) => Object.entries(item).forEach(([itemKey, itemValue]) => {
+                        if (itemValue !== null && itemValue !== undefined) payload.append(`items[${index}][${itemKey}]`, itemValue)
+                    }))
+                } else if (value !== null && value !== undefined && key !== 'contract_file') {
+                    payload.append(key, value)
+                }
+            })
+            payload.append('contract_file', data.contract_file)
+        }
+        return api.post('/contracts', payload)
             .then(res => res.data)
     },
 

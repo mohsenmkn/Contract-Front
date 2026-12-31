@@ -40,9 +40,29 @@ const handleFocus = () => {
 }
 
 const handleInput = (event) => {
-  const raw = toEnglishDigits(event.target.value)
-  const cleaned = raw.replace(/[^\d.]/g, '')
-  text.value = cleaned
+  const input = event.target
+  const raw = toEnglishDigits(input.value)
+  const normalize = value => {
+    const allowed = value.replace(/[^\d.]/g, '')
+    const decimalIndex = allowed.indexOf('.')
+    return decimalIndex < 0 ? allowed : `${allowed.slice(0, decimalIndex + 1)}${allowed.slice(decimalIndex + 1).replace(/\./g, '')}`
+  }
+  const cleanedBeforeCursor = normalize(toEnglishDigits(input.value.slice(0, input.selectionStart ?? input.value.length)))
+  const cleaned = normalize(raw)
+  const digitsBeforeCursor = cleanedBeforeCursor.length
+  const [integerPart, decimalPart] = cleaned.split('.')
+  const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const formatted = decimalPart === undefined ? formattedInteger : `${formattedInteger}.${decimalPart}`
+  text.value = formatted
+  input.value = formatted
+
+  let cursor = 0
+  let digitsSeen = 0
+  while (cursor < formatted.length && digitsSeen < digitsBeforeCursor) {
+    if (formatted[cursor] !== ',') digitsSeen++
+    cursor++
+  }
+  input.setSelectionRange(cursor, cursor)
 
   if (cleaned === '') {
     emit('update:modelValue', null)
@@ -56,7 +76,7 @@ const handleInput = (event) => {
 const handleBlur = () => {
   focused.value = false
 
-  const n = parseFloat(toEnglishDigits(text.value))
+  const n = parseFloat(toEnglishDigits(text.value).replace(/,/g, ''))
   let value = isNaN(n) ? null : Math.max(props.min, n)
 
   emit('update:modelValue', value)

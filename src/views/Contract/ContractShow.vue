@@ -571,7 +571,7 @@ const signatureTone = (signature) =>
             </div>
             <div class="hero-actions">
               <Button
-                  v-if="can('contracts.update') && ['draft', 'rejected_by_legal', 'pending_internal_approval'].includes(contract.status)"
+                  v-if="(contract.type === 'upstream' && can('contracts.employer.manage')) || (can('contracts.update') && ['draft', 'rejected_by_legal', 'pending_internal_approval'].includes(contract.status))"
                   label="ویرایش"
                   icon="pi pi-pencil"
                   severity="warn"

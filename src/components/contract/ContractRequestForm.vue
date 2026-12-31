@@ -59,15 +59,19 @@
             <div><h2>اطلاعات پایه قرارداد</h2><p>مشخصات اصلی قرارداد و طرف قرارداد را وارد کنید.</p></div>
           </div>
           <div class="form-grid">
+            <div class="field">
+              <label>نوع قرارداد <b>*</b></label>
+              <Select v-model="form.type" :options="typeOptions" option-label="label" option-value="value" :invalid="!!errors.type" placeholder="نوع قرارداد را انتخاب کنید" class="w-full" />
+              <small v-if="errors.type" class="error-text">{{ errors.type }}</small>
+            </div>
             <div class="field full-span">
               <label for="contract-subject">موضوع قرارداد <b>*</b></label>
               <InputText id="contract-subject" v-model="form.subject" :invalid="!!errors.subject" class="w-full" placeholder="مثلاً: تأمین و پشتیبانی تجهیزات..." />
               <small v-if="errors.subject" class="error-text">{{ errors.subject }}</small>
             </div>
-            <div class="field">
-              <label>نوع قرارداد <b>*</b></label>
-              <Select v-model="form.type" :options="typeOptions" option-label="label" option-value="value" :invalid="!!errors.type" placeholder="نوع قرارداد را انتخاب کنید" class="w-full" />
-              <small v-if="errors.type" class="error-text">{{ errors.type }}</small>
+            <div v-if="form.type === 'upstream'" class="field">
+              <label>دسته قرارداد *</label>
+              <Select v-model="form.contract_category" :options="categoryOptions" option-label="label" option-value="value" class="w-full" />
             </div>
             <div v-if="form.type === 'downstream'" class="field full-span framework-toggle">
               <label>اتصال قرارداد پیمانکاری به قرارداد کارفرمایی الزامی است</label>
@@ -131,6 +135,23 @@
               <Textarea v-model="form.description" rows="3" auto-resize class="w-full" placeholder="در صورت نیاز، توضیحات یا نکات مهم قرارداد را درج کنید..." />
             </div>
           </div>
+        </div>
+
+        <div v-else-if="currentStep === 2 && isEdit && form.type === 'upstream'" class="step-content">
+          <div class="content-heading">
+            <div class="heading-icon green"><i class="pi pi-file-check"></i></div>
+            <div><h2>فایل قرارداد نهایی امضاشده</h2><p>فایل امضاشده فعلی برای بررسی در دسترس است.</p></div>
+          </div>
+          <a v-if="signedContractUrl" href="#" class="signed-contract-link" @click.prevent="openSignedContractPreview">پیش‌نمایش قرارداد امضاشده <i class="pi pi-external-link"></i></a>
+          <p v-else class="muted-note">فایلی برای این قرارداد ثبت نشده است.</p>
+          <div class="field mt-4">
+            <label class="field-label" for="replacement-contract-file">جایگزینی فایل قرارداد امضاشده</label>
+            <input id="replacement-contract-file" type="file" accept="application/pdf,image/jpeg,image/png" @change="selectSignedContractFile" />
+            <small class="muted-note">PDF یا تصویر JPG/PNG، حداکثر ۲۰ مگابایت</small>
+            <small v-if="errors.contract_file" class="error-text">{{ errors.contract_file }}</small>
+          </div>
+          <iframe v-if="signedContractPreview && signedContractFile?.type === 'application/pdf'" :src="signedContractPreview" class="signed-contract-preview" title="پیش‌نمایش فایل قرارداد انتخاب‌شده"></iframe>
+          <img v-else-if="signedContractPreview" :src="signedContractPreview" class="signed-contract-image-preview" alt="پیش‌نمایش فایل قرارداد انتخاب‌شده" />
         </div>
 
         <div v-else-if="currentStep === 2" class="step-content">
@@ -219,12 +240,13 @@
             <Column header="ردیف" style="width: 65px"><template #body="{ index }"><span class="row-number">{{ (index + 1).toLocaleString('fa-IR') }}</span></template></Column>
             <Column v-if="withinEmployerFramework" header="ردیف کارفرمایی" style="min-width: 240px"><template #body="{ data, index }"><Select v-model="data.employer_contract_item_id" :options="employerContractItems" option-label="label" option-value="id" class="table-control" placeholder="ردیف مبنا را انتخاب کنید" @change="applyEmployerItem(data)" /><small v-if="errors[`items.${index}.employer_contract_item_id` ]" class="error-text">{{ errors[`items.${index}.employer_contract_item_id`] }}</small></template></Column>
             <Column header="شرح فعالیت" style="min-width: 210px"><template #body="{ data }"><InputText v-model="data.description" class="table-control" placeholder="شرح آیتم" /></template></Column>
-            <Column header="کد آیتم" style="min-width: 120px"><template #body="{ data }"><InputText v-model="data.item_code" class="table-control" placeholder="کد" dir="ltr" /></template></Column>
+            <Column header="کد آیتم" style="min-width: 72px"><template #body="{ data }"><InputText v-model="data.item_code" class="table-control" placeholder="کد" dir="ltr" maxlength="2" /></template></Column>
             <Column header="واحد" style="min-width: 100px"><template #body="{ data }"><InputText v-model="data.unit" class="table-control" placeholder="واحد" /></template></Column>
             <Column header="مقدار" style="min-width: 120px"><template #body="{ data }"><InputNumber v-model="data.quantity" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="2" placeholder="۰" @update:model-value="data.total_price = null" /></template></Column>
-            <Column header="بهای واحد (ریال)" style="min-width: 150px"><template #body="{ data }"><InputNumber v-model="data.unit_price" class="table-control" :min="0" :min-fraction-digits="0" :max-fraction-digits="0" placeholder="۰" @update:model-value="data.total_price = null" /></template></Column>
-            <Column header="مبلغ کل (ریال)" style="min-width: 140px"><template #body="{ data }"><strong class="item-total">{{ formatNumber(calculateItemTotal(data)) }}</strong></template></Column>
-            <Column header="تعداد دستگاه *" style="min-width: 120px"><template #body="{ data, index }"><InputNumber v-model="data.device_count" class="table-control" :min="1" :max-fraction-digits="0" placeholder="۰" /><small v-if="errors[`items.${index}.device_count`]" class="error-text">{{ errors[`items.${index}.device_count`] }}</small></template></Column>
+            <Column header="بهای واحد (ریال)" style="width: 150px; min-width: 150px"><template #body="{ data }"><InputNumber v-model="data.unit_price" class="table-control" :use-grouping="true" :min="0" :min-fraction-digits="0" :max-fraction-digits="0" placeholder="۰" @update:model-value="data.total_price = null" /></template></Column>
+            <Column v-if="form.type === 'upstream'" header="تعداد ماه" style="min-width: 110px"><template #body="{ data }"><InputNumber v-model="data.duration_months" class="table-control" :min="1" :max-fraction-digits="0" @update:model-value="data.total_price = null" /></template></Column>
+            <Column header="مبلغ کل (ریال)" style="width: 140px; min-width: 140px; max-width: 140px"><template #body="{ data }"><strong class="item-total" :title="formatNumber(calculateItemTotal(data))">{{ formatNumber(calculateItemTotal(data)) }}</strong></template></Column>
+            <Column header="تعداد دستگاه *" style="min-width: 120px"><template #body="{ data, index }"><InputNumber v-model="data.device_count" class="table-control" :min="1" :max-fraction-digits="0" placeholder="۰" @update:model-value="data.total_price = null" /><small v-if="errors[`items.${index}.device_count`]" class="error-text">{{ errors[`items.${index}.device_count`] }}</small></template></Column>
             <Column header="" style="width: 65px"><template #body="{ index }"><Button icon="pi pi-trash" severity="danger" text rounded aria-label="حذف آیتم" @click="removeItem(index)" /></template></Column>
           </DataTable>
           <div v-if="form.items.length" class="total-panel"><div><span class="total-icon"><i class="pi pi-calculator"></i></span><div><small>مبلغ کل برآوردی</small><strong>{{ formatNumber(totalAmount) }} <small>ریال</small></strong></div></div><span>{{ form.items.length.toLocaleString('fa-IR') }} ردیف</span></div>
@@ -262,7 +284,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
@@ -290,6 +312,9 @@ const currentStep = ref(0)
 const submitting = ref(false)
 const isEdit = ref(false)
 const loadingContract = ref(false)
+const signedContractUrl = ref('')
+const signedContractFile = ref(null)
+const signedContractPreview = ref('')
 const myUnit = ref(null)
 const employerContracts = ref([])
 const employerContractItems = ref([])
@@ -308,6 +333,12 @@ const typeOptions = computed(() => [
   { label: 'پیمانکار', value: 'downstream' },
   ...(authStore.can('contracts.review') ? [{ label: 'کارفرما (بدون گردش کار)', value: 'upstream' }] : []),
 ])
+const categoryOptions = [
+  { label: 'ساعتی', value: 'hourly' },
+  { label: 'تناژی', value: 'tonnage' },
+  { label: 'تناژی-ساعتی', value: 'tonnage_hourly' },
+  { label: '-', value: '-' },
+]
 
 const form = ref({
   id: null,
@@ -323,6 +354,15 @@ const form = ref({
   items: [],
 })
 const withinEmployerFramework = computed(() => form.value.type === 'downstream')
+
+watch(() => [form.value.start_date, form.value.end_date], () => {
+  if (form.value.type !== 'upstream' || !form.value.start_date || !form.value.end_date) return
+  const start = new Date(form.value.start_date)
+  const end = new Date(form.value.end_date)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return
+  const months = Math.max(1, (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth())
+  form.value.items = form.value.items.map(item => ({ ...item, duration_months: months, total_price: null }))
+})
 
 const submitButtonLabel = computed(() => isEdit.value ? 'ذخیره تغییرات' : (form.value.type === 'upstream' ? 'ثبت قرارداد کارفرمایی' : 'ارسال به واحد حقوقی'))
 
@@ -388,7 +428,19 @@ const calculateItemTotal = (item) => {
   if (item.total_price !== null && item.total_price !== undefined && item.total_price !== '') return Number(item.total_price) || 0
   const qty = parseFloat(item.quantity) || 0
   const price = parseFloat(item.unit_price) || 0
-  return qty * price
+  return form.value.type === 'upstream'
+    ? qty * price * (Number(item.device_count) || 0) * (Number(item.duration_months) || 1)
+    : qty * price
+}
+
+const selectSignedContractFile = (event) => {
+  const file = event.target.files?.[0] || null
+  signedContractFile.value = file
+  errors.value.contract_file = ''
+  if (signedContractPreview.value) URL.revokeObjectURL(signedContractPreview.value)
+  signedContractPreview.value = file ? URL.createObjectURL(file) : ''
+  if (file && file.size > 20 * 1024 * 1024) errors.value.contract_file = 'حجم فایل قرارداد نباید بیشتر از ۲۰ مگابایت باشد.'
+  else if (file && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) errors.value.contract_file = 'فایل قرارداد باید PDF یا تصویر JPG/PNG باشد.'
 }
 
 const loadMyUnit = async () => {
@@ -467,7 +519,8 @@ const loadContractForEdit = async () => {
   try {
     const response = await api.get(`/contracts/${id}`)
     const contract = response.data?.data || response.data
-    if (!['draft', 'rejected_by_legal'].includes(contract.status) && !(contract.status === 'pending_contract_review' && authStore.can('contracts.review'))) {
+    const canEditEmployer = contract.type === 'upstream' && authStore.can('contracts.employer.manage')
+    if (!canEditEmployer && !['draft', 'rejected_by_legal'].includes(contract.status) && !(contract.status === 'pending_contract_review' && authStore.can('contracts.review'))) {
       toast.add({
         severity: 'warn',
         summary: 'ویرایش امکان‌پذیر نیست',
@@ -488,6 +541,7 @@ const loadContractForEdit = async () => {
       end_date: normalizeDateForPicker(contract.end_date),
       requires_guarantee: Boolean(contract.requires_guarantee),
       description: contract.description || '',
+      contract_category: contract.contract_category || 'hourly',
       content: contract.content || '',
       items: (contract.items || []).map((item, index) => ({
         item_code: item.item_code || `ITEM-${index + 1}`,
@@ -495,11 +549,13 @@ const loadContractForEdit = async () => {
         unit: item.unit || '',
         quantity: Number(item.quantity) || 0,
         unit_price: Number(item.unit_price) || 0,
+        duration_months: Number(item.duration_months) || 1,
         total_price: item.total_price == null ? null : Number(item.total_price),
         device_count: item.device_count == null ? 0 : Number(item.device_count),
         employer_contract_item_id: item.employer_contract_item_id || null,
       })),
     }
+    signedContractUrl.value = contract.signed_contract_url || ''
     selectedParty.value = contract.party || null
     partySearch.value = ''
     if (withinEmployerFramework.value) {
@@ -521,6 +577,24 @@ const loadContractForEdit = async () => {
     await router.replace('/contract-requests')
   } finally {
     loadingContract.value = false
+  }
+}
+
+const openSignedContractPreview = async () => {
+  const previewWindow = window.open('', '_blank')
+  if (!previewWindow) {
+    toast.add({ severity: 'warn', summary: 'پیش‌نمایش باز نشد', detail: 'اجازه باز شدن پنجره جدید را در مرورگر فعال کنید.' })
+    return
+  }
+
+  try {
+    const { data } = await api.get(`/contracts/${form.value.id}/signed-file`, { responseType: 'blob' })
+    const previewUrl = URL.createObjectURL(data)
+    previewWindow.location.replace(previewUrl)
+    window.setTimeout(() => URL.revokeObjectURL(previewUrl), 5 * 60 * 1000)
+  } catch {
+    previewWindow.close()
+    toast.add({ severity: 'error', summary: 'خطا', detail: 'دریافت پیش‌نمایش قرارداد امضاشده انجام نشد.' })
   }
 }
 
@@ -552,10 +626,11 @@ const selectParty = (party) => {
 const addItem = () => {
   form.value.items.push({
     description: '',
-    item_code: '',
+    item_code: form.value.type === 'upstream' ? String(form.value.items.length + 1) : '',
     unit: '',
     quantity: 0,
     unit_price: 0,
+    duration_months: 1,
     total_price: null,
     device_count: 1,
     employer_contract_item_id: null,
@@ -564,6 +639,9 @@ const addItem = () => {
 
 const removeItem = (index) => {
   form.value.items.splice(index, 1)
+  if (form.value.type === 'upstream') {
+    form.value.items.forEach((item, itemIndex) => { item.item_code = String(itemIndex + 1) })
+  }
 }
 
 const validateStep = (step) => {
@@ -628,6 +706,10 @@ const nextStep = () => {
 }
 
 const submitToLegal = async () => {
+  if (signedContractFile.value && errors.value.contract_file) {
+    currentStep.value = 2
+    return
+  }
   if (!validateStep(0)) {
     currentStep.value = 0
     return
@@ -645,7 +727,23 @@ const submitToLegal = async () => {
       amount: totalAmount.value,
     }
     if (isEdit.value && form.value.id) {
-      await api.put(`/contracts/${form.value.id}`, payload)
+      if (form.value.type === 'upstream' && signedContractFile.value) {
+        const multipart = new FormData()
+        multipart.append('_method', 'PUT')
+        multipart.append('contract_file', signedContractFile.value)
+        for (const [key, value] of Object.entries(payload)) {
+          if (key === 'items' && Array.isArray(value)) {
+            value.forEach((item, index) => Object.entries(item).forEach(([field, itemValue]) => {
+              if (itemValue !== null && itemValue !== undefined) multipart.append(`items[${index}][${field}]`, String(itemValue))
+            }))
+          } else if (value !== null && value !== undefined && typeof value !== 'object') {
+            multipart.append(key, String(value))
+          }
+        }
+        await api.post(`/contracts/${form.value.id}`, multipart, { headers: { 'Content-Type': 'multipart/form-data' } })
+      } else {
+        await api.put(`/contracts/${form.value.id}`, payload)
+      }
       toast.add({
         severity: 'success',
         summary: 'موفق',
@@ -664,7 +762,7 @@ const submitToLegal = async () => {
       })
     }
     setTimeout(() => {
-      router.push('/contract-requests')
+      router.push(form.value.type === 'upstream' ? '/contracts' : '/contract-requests')
     }, 1500)
   } catch (error) {
     handleApiError(error, {
@@ -679,6 +777,10 @@ const submitToLegal = async () => {
 
 onMounted(async () => {
   await Promise.all([loadMyUnit(), loadContractForEdit()])
+})
+
+onBeforeUnmount(() => {
+  if (signedContractPreview.value) URL.revokeObjectURL(signedContractPreview.value)
 })
 </script>
 
@@ -710,6 +812,9 @@ onMounted(async () => {
   overflow-x: hidden;
   font-family: 'Vazirmatn', Tahoma, sans-serif;
 }
+
+.signed-contract-preview { width: 100%; min-height: 480px; margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.signed-contract-image-preview { display: block; max-width: 100%; max-height: 480px; margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; object-fit: contain; }
 .page-background { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .bg-shape { position: absolute; border-radius: 50%; filter: blur(100px); }
 .shape-one { width: 500px; height: 500px; top: -150px; right: -150px; background: oklch(45% 0.15 250 / .08); }
@@ -849,12 +954,13 @@ onMounted(async () => {
 .empty-state h3 { margin: 15px 0 5px; font-size: 15px; }
 .empty-state p { margin: 0 0 18px; color: var(--text-muted); font-size: 12px; line-height: 1.9; }
 .items-table { margin: 0 24px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.items-table :deep(table) { table-layout: fixed; }
 .items-table :deep(.p-datatable-thead > tr > th) { background: oklch(98% 0.005 250); color: var(--text-muted); font-size: 11px; font-weight: 700; padding: 13px 10px; }
 .items-table :deep(.p-datatable-tbody > tr > td) { padding: 10px; }
 .table-control { width: 100%; }
 .items-table :deep(.p-inputtext),.items-table :deep(.p-inputnumber-input) { font-family: inherit; font-size: 12px; width: 100%; }
 .row-number { display: inline-grid; place-items: center; min-width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 11px; }
-.item-total { color: var(--accent); font-size: 12px; white-space: nowrap; }
+.item-total { display: block; max-width: 100%; overflow: hidden; color: var(--accent); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .total-panel { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin: 18px 24px 0; padding: 17px 20px; border: 1px solid oklch(85% 0.08 220); border-radius: 13px; background: linear-gradient(110deg,oklch(97% 0.04 220),oklch(98% 0.02 220)); }
 .total-panel > div { display: flex; align-items: center; gap: 12px; }
 .total-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: var(--accent); background: var(--accent-soft); font-size: 18px; }

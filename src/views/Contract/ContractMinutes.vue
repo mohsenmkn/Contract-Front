@@ -13,6 +13,8 @@ import { showToast } from '@/plugins/toast'
 const categories = [
   { label: 'ساعتی', value: 'hourly' },
   { label: 'تناژی', value: 'tonnage' },
+  { label: 'تناژی-ساعتی', value: 'tonnage_hourly' },
+  { label: '-', value: '-' },
 ]
 const filterOptions = [{ label: 'همه', value: 'all' }, ...categories]
 const emptyForm = () => ({ title: '', contract_category: 'hourly', content: '' })
@@ -29,7 +31,7 @@ const deleteTarget = ref(null)
 const deleteDialog = ref(false)
 const wide = ref(false) // حالت تمام‌عرض: فهرست پنهان و فرم کل عرض صفحه را می‌گیرد
 
-const categoryLabel = v => (v === 'tonnage' ? 'تناژی' : 'ساعتی')
+const categoryLabel = v => categories.find(category => category.value === v)?.label || v
 
 // متن را از HTML بیرون می‌کشد (برای پیش‌نمایش و اعتبارسنجی)
 const plainText = html => {

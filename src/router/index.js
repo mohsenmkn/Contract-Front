@@ -210,6 +210,16 @@ const router = createRouter({
           }
         },
         {
+          path: 'contract-audit-logs',
+          name: 'contracts.audit-logs',
+          component: () => import('@/views/Contract/ContractAuditLogs.vue'),
+          meta: {
+            title: 'گزارش تغییرات قراردادها',
+            permission: 'contracts.audit.read',
+            roles: ['super-admin'],
+          }
+        },
+        {
           path: 'contract-minutes',
           name: 'contracts.minutes',
           component: () => import('@/views/Contract/ContractMinutes.vue'),

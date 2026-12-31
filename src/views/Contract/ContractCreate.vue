@@ -102,6 +102,11 @@
 
             <div class="panel-body">
               <div class="grid">
+                <div class="field col-4">
+                  <label class="field-label">نوع قرارداد <span class="required">*</span></label>
+                  <Select v-model="form.type" :options="typeOptions" option-label="label" option-value="value" class="field-control" />
+                </div>
+
                 <div class="field col-8">
                   <label class="field-label" for="f-subject">موضوع قرارداد <span class="required">*</span></label>
                   <InputText id="f-subject" v-model="form.subject" class="field-control" :invalid="!!errors.subject" placeholder="مثال: قرارداد ساخت ساختمان اداری" />
@@ -119,24 +124,18 @@
                       :placeholder="form.type === 'upstream' ? 'شماره قرارداد کارفرمایی' : '1405/100'"
                       @blur="form.contract_number = form.contract_number.trim()"
                   />
-                  <small v-if="form.type === 'downstream' && !errors.contract_number" class="field-hint">به‌صورت سال شمسی/شماره ترتیبی پیشنهاد شده و قابل ویرایش است.</small>
                   <p v-if="errors.contract_number" class="field-error"><i class="pi pi-exclamation-circle" />{{ errors.contract_number }}</p>
                 </div>
 
                 <div class="field col-4">
-                  <label class="field-label">واحد مالک قرارداد <span class="required">*</span></label>
-                  <Select v-model="form.unit_id" :options="organizationalUnits" option-label="name" option-value="id" class="field-control" placeholder="واحد مسئول را انتخاب کنید" :invalid="!!errors.unit_id" filter />
+                  <label class="field-label">دستگاه نظارت <span class="required">*</span></label>
+                  <Select v-model="form.unit_id" :options="organizationalUnits" option-label="name" option-value="id" class="field-control" placeholder="دستگاه نظارت را انتخاب کنید" :invalid="!!errors.unit_id" filter />
                   <p v-if="errors.unit_id" class="field-error"><i class="pi pi-exclamation-circle" />{{ errors.unit_id }}</p>
                 </div>
 
                 <div class="field col-4">
                   <label class="field-label">دسته قرارداد <span class="required">*</span></label>
                   <Select v-model="form.contract_category" :options="categoryOptions" option-label="label" option-value="value" class="field-control" />
-                </div>
-
-                <div class="field col-4">
-                  <label class="field-label">نوع قرارداد <span class="required">*</span></label>
-                  <Select v-model="form.type" :options="typeOptions" option-label="label" option-value="value" class="field-control" />
                 </div>
 
                 <div class="field" :class="form.type === 'downstream' ? 'col-6' : 'col-12'">
@@ -208,12 +207,12 @@
               <span class="panel-icon"><i class="pi pi-list" /></span>
               <div>
                 <h2>آیتم‌های قرارداد</h2>
-                <p>اقلام و تعداد دستگاه‌های قرارداد را ثبت کنید.</p>
+                <p>{{ form.type === 'upstream' ? 'بهای واحد، تعداد دستگاه و مدت ماهانه قرارداد را ثبت کنید.' : 'اقلام و تعداد دستگاه‌های قرارداد را ثبت کنید.' }}</p>
               </div>
             </div>
             <div class="panel-body stack">
               <Message v-if="form.type === 'upstream'" severity="info" :closable="false">
-                در قرارداد کارفرمایی، سقف قرارداد با تعداد دستگاه هر ردیف تعیین می‌شود؛ مبلغ آیتم‌ها در محاسبه مانده یا اجازه ثبت قرارداد پیمانکاری نقشی ندارد.
+                مبلغ هر ردیف از بهای واحد، تعداد دستگاه و تعداد ماه محاسبه می‌شود.
               </Message>
               <Message v-if="deviceCountOverageWarnings.length" severity="warn" :closable="false">
                 <div class="warn-list">
@@ -221,7 +220,7 @@
                   <p v-for="warning in deviceCountOverageWarnings" :key="warning">{{ warning }} در صورت ثبت، افزایش تعداد باید در الحاقیه درج شود.</p>
                 </div>
               </Message>
-              <ContractItemsTable v-model="form.items" :readonly="false" :employer-items="employerItems" :require-device-count="true" :amount-multiplier="Number(automationRecord?.period_months) || 1" />
+              <ContractItemsTable v-model="form.items" :readonly="false" :require-device-count="true" :employer-mode="form.type === 'upstream'" :duration-months="durationMonths" :amount-multiplier="Number(automationRecord?.period_months) || 1" />
               <p v-if="errors.items" class="field-error items-error"><i class="pi pi-exclamation-circle" />{{ errors.items }}</p>
             </div>
           </section>
@@ -233,13 +232,27 @@
             <div class="panel-head">
               <span class="panel-icon"><i class="pi pi-file-edit" /></span>
               <div>
-                <h2>متن کامل قرارداد</h2>
-                <p>این متن هنگام امضا به پیمانکار نمایش داده می‌شود. می‌توانید از مینوت استفاده کنید یا متن را از Word کپی کنید.</p>
+                <h2>{{ form.type === 'upstream' ? 'فایل قرارداد نهایی امضاشده' : 'متن کامل قرارداد' }}</h2>
+                <p v-if="form.type === 'upstream'">فایل اسکن‌شده قرارداد نهایی که امضا دارد را بارگذاری کنید.</p>
+                <p v-else>این متن هنگام امضا به پیمانکار نمایش داده می‌شود. می‌توانید از مینوت استفاده کنید یا متن را از Word کپی کنید.</p>
               </div>
             </div>
 
             <div class="panel-body stack">
+              <div v-if="form.type === 'upstream'" class="signed-contract-upload">
+                <label class="field-label" for="signed-contract-file">فایل اسکن‌شده قرارداد امضاشده <span class="required">*</span></label>
+                <input id="signed-contract-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="field-control" @change="selectContractFile" />
+                <small class="field-hint">فرمت PDF یا تصویر JPG/PNG، حداکثر ۲۰ مگابایت.</small>
+                <p v-if="errors.contract_file" class="field-error"><i class="pi pi-exclamation-circle" />{{ errors.contract_file }}</p>
+                <div v-if="contractFilePreview" class="contract-file-preview">
+                  <iframe v-if="contractFileIsPdf" :src="contractFilePreview" title="پیش‌نمایش فایل قرارداد" />
+                  <img v-else :src="contractFilePreview" alt="پیش‌نمایش قرارداد اسکن‌شده" />
+                </div>
+                <span v-if="contractFile" class="field-hint">{{ contractFile.name }}</span>
+              </div>
+
               <!-- نوار ابزار: مینوت و جدول -->
+              <template v-else>
               <div class="editor-tools">
                 <div class="tool-group">
                   <span class="tool-title"><i class="pi pi-book" /> مینوت</span>
@@ -327,6 +340,7 @@
                   ثبت متن قرارداد اختیاری است، اما برای شفافیت بیشتر توصیه می‌شود.
                 </Message>
               </div>
+              </template>
             </div>
           </section>
         </div>
@@ -360,7 +374,7 @@
                   <dd dir="ltr" class="ltr-right">{{ form.contract_number }}</dd>
                 </div>
                 <div class="summary-item">
-                  <dt>واحد مالک</dt>
+                  <dt>دستگاه نظارت</dt>
                   <dd>{{ selectedUnit?.name || '—' }}</dd>
                 </div>
                 <div class="summary-item">
@@ -395,6 +409,8 @@
                   :readonly="true"
                   :employer-items="employerItems"
                   :amount-multiplier="Number(automationRecord?.period_months) || 1"
+                  :employer-mode="form.type === 'upstream'"
+                  :duration-months="durationMonths"
                   title="جزئیات آیتم‌های قرارداد"
               />
 
@@ -459,6 +475,9 @@ const employerContracts = ref([])
 const employerItems = ref([])
 const loading = ref(false)
 const errors = ref({})
+const contractFile = ref(null)
+const contractFilePreview = ref('')
+const contractFileIsPdf = computed(() => contractFile.value?.type === 'application/pdf')
 const minutes = ref([])
 const organizationalUnits = ref([])
 const selectedMinuteId = ref(null)
@@ -471,8 +490,10 @@ const latinDigits = (value) => String(value ?? '')
     .replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660))
 
 const categoryOptions = [
-  { label: 'قرارداد ساعتی', value: 'hourly' },
-  { label: 'قرارداد تناژی', value: 'tonnage' },
+  { label: 'ساعتی', value: 'hourly' },
+  { label: 'تناژی', value: 'tonnage' },
+  { label: 'تناژی-ساعتی', value: 'tonnage_hourly' },
+  { label: '-', value: '-' },
 ]
 
 const steps = [
@@ -498,6 +519,34 @@ const form = ref({
   content: '',
   items: [],
 })
+
+const durationMonths = computed(() => {
+  if (!form.value.start_date || !form.value.end_date) return 1
+  const start = new Date(form.value.start_date)
+  const end = new Date(form.value.end_date)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 1
+  return Math.max(1, (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth())
+})
+
+watch([() => form.value.start_date, () => form.value.end_date], () => {
+  if (form.value.type !== 'upstream') return
+  form.value.items = form.value.items.map((item, index) => ({
+    ...item,
+    item_code: String(index + 1),
+    duration_months: durationMonths.value,
+    total_price: (Number(item.quantity) || 0) * (Number(item.unit_price) || 0) * (Number(item.device_count) || 0) * durationMonths.value,
+  }))
+})
+
+const selectContractFile = (event) => {
+  const file = event.target.files?.[0] || null
+  contractFile.value = file
+  errors.value.contract_file = ''
+  if (contractFilePreview.value) URL.revokeObjectURL(contractFilePreview.value)
+  contractFilePreview.value = file ? URL.createObjectURL(file) : ''
+  if (file && file.size > 20 * 1024 * 1024) errors.value.contract_file = 'حجم فایل قرارداد نباید بیشتر از ۲۰ مگابایت باشد.'
+  else if (file && !['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) errors.value.contract_file = 'فایل قرارداد باید PDF یا تصویر JPG/PNG باشد.'
+}
 
 /* ───────── ویرایشگر متن (Quill) با پشتیبانی جدول ───────── */
 const editorQuill = shallowRef(null)
@@ -726,7 +775,17 @@ const refreshSuggestedContractNumber = async () => {
 }
 
 watch(() => form.value.contract_category, loadMinutes, { immediate: true })
-watch(() => form.value.type, refreshSuggestedContractNumber, { immediate: true })
+watch(() => form.value.type, (type) => {
+  refreshSuggestedContractNumber()
+  if (type === 'upstream') {
+    form.value.items = form.value.items.map((item, index) => ({
+      ...item,
+      item_code: String(index + 1),
+      duration_months: durationMonths.value,
+      total_price: (Number(item.quantity) || 0) * (Number(item.unit_price) || 0) * (Number(item.device_count) || 0) * durationMonths.value,
+    }))
+  }
+}, { immediate: true })
 watch(() => form.value.parent_contract_id, loadEmployerItems)
 
 onMounted(async () => {
@@ -834,7 +893,9 @@ const totalAmount = computed(() =>
       const explicitTotal = item.total_price
       return sum + (explicitTotal !== null && explicitTotal !== undefined && explicitTotal !== ''
           ? (parseFloat(explicitTotal) || 0)
-          : (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0) * (Number(automationRecord.value?.period_months) || 1))
+          : form.value.type === 'upstream'
+            ? (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0) * (Number(item.device_count) || 0) * (Number(item.duration_months) || durationMonths.value)
+            : (parseFloat(item.quantity) || 0) * (parseFloat(item.unit_price) || 0) * (Number(automationRecord.value?.period_months) || 1))
     }, 0),
 )
 
@@ -869,7 +930,7 @@ const validateStep = (step) => {
     if (automationRecord.value && !/^09\d{9}$/.test(latinDigits(automationRecord.value.contractor?.phone))) errors.value.party_id = 'شماره موبایل پیمانکار باید با 09 و 11 رقم وارد شود'
     if (!form.value.start_date) errors.value.start_date = 'تاریخ شروع الزامی است'
     if (!form.value.end_date) errors.value.end_date = 'تاریخ پایان الزامی است'
-    if (!form.value.unit_id) errors.value.unit_id = 'واحد مالک قرارداد را انتخاب کنید'
+    if (!form.value.unit_id) errors.value.unit_id = 'دستگاه نظارت را انتخاب کنید'
     if (!form.value.contract_number?.trim()) errors.value.contract_number = 'شماره قرارداد را وارد کنید'
     if (form.value.type === 'downstream' && !/^\d{4}\/\d+$/.test(form.value.contract_number.trim())) errors.value.contract_number = 'شماره پیمانکاری باید به شکل سال/شماره باشد، مانند 1405/100'
     if (form.value.type === 'downstream' && !form.value.parent_contract_id) errors.value.parent_contract_id = 'قرارداد کارفرمایی متناظر را انتخاب کنید'
@@ -883,6 +944,16 @@ const validateStep = (step) => {
     } else if (form.value.parent_contract_id && form.value.items.some(item => !item.employer_contract_item_id)) {
       errors.value.items = 'برای هر آیتم، ردیف متناظر قرارداد کارفرمایی را انتخاب کنید'
     }
+    if (form.value.type === 'upstream' && form.value.items.some(item => !(Number(item.unit_price) >= 0))) {
+      errors.value.items = 'بهای واحد را برای همه آیتم‌ها وارد کنید.'
+    }
+    if (form.value.type === 'upstream' && form.value.items.some(item => !String(item.description || '').trim())) {
+      errors.value.items = 'شرح فعالیت را برای همه آیتم‌ها وارد کنید.'
+    }
+  }
+
+  if (step === 2 && form.value.type === 'upstream' && !contractFile.value) {
+    errors.value.contract_file = 'فایل اسکن‌شده قرارداد نهایی و امضاشده را بارگذاری کنید.'
   }
 
   return Object.keys(errors.value).length === 0
@@ -923,6 +994,10 @@ const handleSubmit = async () => {
     currentStep.value = 1
     return
   }
+  if (!validateStep(2)) {
+    currentStep.value = 2
+    return
+  }
 
   loading.value = true
   try {
@@ -948,11 +1023,17 @@ const handleSubmit = async () => {
       }
     }
 
-    await contractStore.createContract({ ...form.value, amount: totalAmount.value })
+    const payload = { ...form.value, amount: totalAmount.value, contract_file: form.value.type === 'upstream' ? contractFile.value : null }
+    await contractStore.createContract(payload)
     showToast({ severity: 'success', summary: 'قرارداد ایجاد شد', life: 3000 })
     await router.push('/contracts')
   } catch (err) {
-    showToast({ severity: 'error', summary: 'خطا', detail: err.message, life: 5000 })
+    const validationErrors = err.response?.status === 422 ? err.response?.data?.errors || {} : {}
+    if (Object.keys(validationErrors).length) {
+      errors.value = Object.fromEntries(Object.entries(validationErrors).map(([key, messages]) => [key, Array.isArray(messages) ? messages.join('، ') : String(messages)]))
+    }
+    const detail = Object.values(validationErrors).flat().join('، ') || err.response?.data?.message || err.message || 'ثبت قرارداد انجام نشد.'
+    showToast({ severity: 'error', summary: err.response?.status === 422 ? 'اطلاعات معتبر نیست' : 'خطا', detail, life: 7000 })
   } finally {
     loading.value = false
   }
@@ -1091,6 +1172,10 @@ const handleSubmit = async () => {
 .tool-title { display: inline-flex; align-items: center; gap: 6px; color: var(--text-main); font-size: 13px; font-weight: 700; }
 .tool-title i { color: var(--accent); }
 .minute-select { min-width: 240px; }
+.signed-contract-upload { display: grid; gap: 8px; max-width: 760px; }
+.contract-file-preview { display: grid; place-items: center; min-height: 220px; max-height: 640px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.contract-file-preview iframe { width: 100%; height: 600px; border: 0; }
+.contract-file-preview img { display: block; max-width: 100%; max-height: 600px; object-fit: contain; }
 
 .contract-editor { width: 100%; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); direction: rtl; }
 .contract-editor :deep(.p-editor-toolbar) { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--border); background: var(--bg); direction: rtl; }
